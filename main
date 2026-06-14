@@ -1,0 +1,86 @@
+#Импортируем нужные бибилиотеки
+import telebot
+from telebot import types
+
+API_TOKEN = 'TOKEN'  # Вставьте сюда ваш токен
+bot = telebot.TeleBot(API_TOKEN)
+
+#Ввод переменных
+points = 0
+current_question = 0
+
+
+flags_data = [
+    {
+        "question": "Где здесь флаг Германии?",
+        "options": ["🇩🇪", "🇫🇷", "🇪🇸"],
+        "correct": "🇩🇪"
+    },
+    {
+        "question": "Где здесь флаг Японии?",
+        "options": ["🇯🇵", "🇨🇳", "🇰🇷"],
+        "correct": "🇯🇵"
+    },
+    {
+        "question": "Где здесь флаг Египта?",
+        "options": ["🇮🇶", "🇮🇷", "🇪🇬"],
+        "correct": "🇪🇬"
+    },
+    {
+        "question": "Где здесь флаг Аргентины?",
+        "options": ["🇨🇴", "🇧🇷", "🇦🇷"],
+        "correct": "🇦🇷"
+    }
+]
+
+@bot.message_handler(commands=['start'])
+def start(message):
+    global points, current_question
+    points = 0
+    current_question = 0
+    markup = types.InlineKeyboardMarkup()
+    start_button = types.InlineKeyboardButton(text='Начать игру', callback_data='start_game')
+    markup.add(start_button)
+    bot.send_message(message.chat.id, '\nПривет!\nДобро пожаловать в игру по угадыванию флагов.', reply_markup=markup)
+
+# Обработка нажатия на кнопку "Начать"
+@bot.callback_query_handler(lambda call: call.data == 'start_game')
+def start_quiz(call):
+    global points, current_question
+    points = 0
+    current_question = 0
+    bot.answer_callback_query(call.id)
+    ask_question(call.message)
+
+def ask_question(message):
+    global current_question
+    if current_question < len(flags_data):
+        question_data = flags_data[current_question]
+        question = question_data['question']
+        options = question_data['options']
+        markup = types.InlineKeyboardMarkup()
+        for option in options:
+            markup.add(types.InlineKeyboardButton(option, callback_data=option))
+        bot.send_message(message.chat.id, question, reply_markup=markup)
+    else:
+        if points == 4:
+            bot.send_message(message.chat.id,"Молодец! Ты отгадал все флаги")
+        else:
+            bot.send_message(message.chat.id, f'\nИгра окончена окончена! Ваши баллы: {points}\nПопробуй еще раз.')
+
+# Обработка ответов
+@bot.callback_query_handler(lambda call: True)
+def handle_answer(call):
+    global points, current_question, quiz_data
+    correct_answer = flags_data[current_question]['correct']
+    # Проверка ответа
+    if call.data == correct_answer:
+        points += 1
+        bot.answer_callback_query(call.id, text='Правильно!')
+    else:
+        bot.answer_callback_query(call.id, text=f'Неправильно! Правильный ответ: {correct_answer}')
+    current_question += 1
+    ask_question(call.message)
+
+#Бот поллинг
+bot.polling()
